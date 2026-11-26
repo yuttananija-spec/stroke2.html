@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>คำนวณอัตราการจ่ายสารเคมี & % Stroke</title>
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลดฟอนต์ Prompt และ Inter สำหรับภาษาไทยและตัวเลขที่อ่านง่าย -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Prompt', 'Inter', sans-serif;
+            background-color: #f3f7fc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* ซ่อนลูกศรขึ้นลงเริ่มต้นของเบราว์เซอร์ เพื่อใช้ปุ่มปรับ +/- 0.001 ที่ใหญ่และกดง่ายกว่าบนมือถือ */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen pb-12">
+
+    <!-- ส่วนหัว (Header) โทนสีน้ำเงินอุตสาหกรรม -->
+    <header class="bg-[#0e5a97] text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-lg mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
+            <div>
+                <h1 class="text-lg sm:text-xl font-bold leading-tight tracking-tight">คำนวณอัตราการจ่ายสารเคมี</h1>
+                <p class="text-sky-100 text-xs mt-0.5">กรอกค่าหน้างานเพื่อคำนวณ % Stroke อัตโนมัติ</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- กล่องแจ้งเตือน (Toast Notification) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 transform transition-all duration-300 translate-y-20 opacity-0 pointer-events-none w-max max-w-[90vw]">
+        <div class="bg-slate-800/95 backdrop-blur-sm text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-medium">
+            <span id="toast-icon" class="text-emerald-400">✓</span>
+            <span id="toast-message">บันทึกข้อมูลเรียบร้อย</span>
+        </div>
+    </div>
+
+    <main class="max-w-lg mx-auto px-4 mt-5 space-y-6">
+
+        <!-- ส่วนที่ 1: กรอกข้อมูลหน้างาน -->
+        <section class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-slate-500">1. กรอกข้อมูลหน้างาน</h2>
+            </div>
+
+            <!-- ช่องที่ 1: ผลจาร์เทส -->
+            <div>
+                <div class="flex items-baseline justify-between mb-1.5">
+                    <label for="input-jartest" class="text-base font-bold text-slate-800">ผลจาร์เทส</label>
+                    <span class="text-xs text-slate-400">หน่วย: มก./ล.</span>
+                </div>
+                <input type="number" id="input-jartest" inputmode="decimal" step="any" value="8" placeholder="กรอกค่าจาร์เทส"
+                    class="w-full text-xl font-bold text-slate-900 bg-[#f8fafc] border border-slate-300 focus:border-[#0e5a97] focus:bg-white focus:ring-4 focus:ring-blue-100 rounded-2xl px-4 py-3 outline-none transition">
+            </div>
+
+            <!-- ช่องที่ 2: อัตราสูบ -->
+            <div>
+                <div class="flex items-baseline justify-between mb-1.5">
+                    <label for="input-pumpflow" class="text-base font-bold text-slate-800">อัตราสูบ</label>
+                    <span class="text-xs text-slate-400">หน่วย: ลบ.ม./ชม.</span>
+                </div>
+                <input type="number" id="input-pumpflow" inputmode="decimal" step="any" value="240" placeholder="กรอกอัตราสูบ"
+                    class="w-full text-xl font-bold text-slate-900 bg-[#f8fafc] border border-slate-300 focus:border-[#0e5a97] focus:bg-white focus:ring-4 focus:ring-blue-100 rounded-2xl px-4 py-3 outline-none transition">
+            </div>
+
+            <!-- ช่องที่ 3: ความถ่วงจำเพาะ (SG) ตั้งค่า step="0.001" และจัดรูปแบบทศนิยม 3 ตำแหน่ง -->
+            <div>
+                <div class="flex items-baseline justify-between mb-1.5">
+                    <label for="input-sg" class="text-base font-bold text-slate-800">ความถ่วงจำเพาะ (SG)</label>
+                    <span class="text-xs text-slate-400">ทศนิยม 3 ตำแหน่ง (เช่น 1.010)</span>
+                </div>
+                <input type="number" id="input-sg" inputmode="decimal" step="0.001" value="1.010" placeholder="1.010"
+                    class="w-full text-xl font-bold text-slate-900 bg-[#f8fafc] border border-slate-300 focus:border-[#0e5a97] focus:bg-white focus:ring-4 focus:ring-blue-100 rounded-2xl px-4 py-3 outline-none transition">
+            </div>
+        </section>
+
+        <!-- ส่วนที่ 2: ผลการคำนวณ & ผลลัพธ์ที่ต้องปรับตั้ง (% Stroke) -->
+        <section class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-sm font-semibold text-slate-500">2. ผลการคำนวณ</h2>
+                <!-- ปุ่มสลับโหมดทดสอบกรอกอัตราการจ่ายเองชั่วคราว -->
+                <button type="button" id="toggle-override-btn" onclick="toggleManualOverride()" class="text-xs bg-white hover:bg-blue-50 text-[#0e5a97] border border-blue-200 px-3 py-1.5 rounded-full font-medium transition cursor-pointer shadow-2xs">
+                    ✎ ทดสอบกรอกอัตราจ่ายเอง
+                </button>
+            </div>
+
+            <!-- กล่องผลลัพธ์หลักกรอบสีฟ้า เชื่อมต่อกับผลลัพธ์ที่ต้องปรับตั้ง -->
+            <div class="bg-[#e8f3fe] border-2 border-[#b6d8fb] rounded-3xl overflow-hidden shadow-sm">
+                
+                <!-- ส่วนบน: อัตราการจ่ายสารเคมี และ % สารเคมี -->
+                <div class="p-5 text-center">
+                    <div class="text-sm font-bold text-[#0e5a97]">อัตราการจ่ายสารเคมี</div>
+                    
+                    <!-- โหมดปกติ: แสดงผลจากการคำนวณอัตโนมัติ -->
+                    <div id="auto-flow-display" class="my-1.5">
+                        <div id="chem-flow-rounded" class="text-5xl sm:text-6xl font-extrabold text-[#1155cc] tracking-tight leading-none py-1">
+                            90
+                        </div>
+                        <div class="text-base font-bold text-[#0e5a97] mt-1">ลิตร / ชั่วโมง</div>
+                        <div id="chem-flow-exact" class="text-xs text-slate-500 mt-1">
+                            ค่าคำนวณละเอียด: 90.16 ลิตร/ชม.
+                        </div>
+                    </div>
+
+                    <!-- โหมดกรอกทดสอบเองชั่วคราว (Manual Override) -->
+                    <div id="manual-flow-box" class="hidden my-2 max-w-[240px] mx-auto">
+                        <div class="relative">
+                            <input type="number" id="manual-flow-input" inputmode="decimal" step="any" placeholder="กรอก ลิตร/ชม."
+                                class="w-full text-center text-3xl font-extrabold text-[#1155cc] bg-white border-2 border-blue-400 focus:border-blue-600 rounded-2xl py-2.5 px-3 outline-none shadow-inner">
+                        </div>
+                        <div class="text-xs font-semibold text-amber-700 mt-1.5">
+                            โหมดกำหนดค่าเอง (ลิตร/ชม.)
+                        </div>
+                    </div>
+
+                    <!-- เส้นประคั่น และ ความเข้มข้น (% สารเคมี) -->
+                    <div class="border-t border-dashed border-[#9cc7f5] mt-4 pt-3.5 flex items-center justify-between text-sm px-1">
+                        <span class="font-semibold text-slate-700">ความเข้มข้น (% สารเคมี)</span>
+                        <span id="chem-percent-display" class="text-lg font-extrabold text-[#0e5a97]">2.13 %</span>
+                    </div>
+                </div>
+
+                <!-- ส่วนล่าง: กล่องผลลัพธ์ที่ต้องปรับตั้ง (% Stroke) ส่งค่าต่ออัตโนมัติ -->
+                <div class="bg-gradient-to-br from-[#0e5a97] via-[#0b4b80] to-[#083863] p-5 text-white">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-sky-100 text-sm font-semibold flex items-center gap-1.5">
+                            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            ผลลัพธ์ที่ต้องปรับตั้ง
+                        </span>
+                        <span id="stroke-status-badge" class="text-[11px] bg-emerald-400/20 text-emerald-200 border border-emerald-300/30 px-2.5 py-0.5 rounded-full font-medium">
+                            คำนวณอัตโนมัติ
+                        </span>
+                    </div>
+
+                    <div class="flex items-baseline justify-between my-1">
+                        <div class="flex items-baseline gap-2">
+                            <span id="stroke-result-value" class="text-5xl sm:text-6xl font-extrabold tracking-tight text-white">15.51</span>
+                            <span class="text-xl sm:text-2xl font-bold text-sky-200">% Stroke</span>
+                        </div>
+                    </div>
+
+                    <p id="stroke-result-note" class="text-xs text-sky-100/90 mt-2.5 pt-2.5 border-t border-white/15 leading-relaxed">
+                        เทียบช่วง 10% (67 ลิตร/ชม.) – 20% (109 ลิตร/ชม.)
+                    </p>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ส่วนที่ 3: ตารางข้อมูลอ้างอิงอัตราการจ่ายของปั๊ม (10% - 100% Stroke) -->
+        <section class="bg-white rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div class="bg-slate-50 px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-2">
+                <h2 class="text-sm font-bold text-slate-700">3. ตารางอัตราการจ่ายปั๊ม (ลิตร/ชม.)</h2>
+                <span class="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-medium">
+                    ✓ บันทึกอัตโนมัติ
+                </span>
+            </div>
+
+            <div class="p-4 sm:p-5">
+                <!-- Grid 2 คอลัมน์บนมือถือ กดง่ายด้วยนิ้วมือ -->
+                <div id="stroke-grid" class="grid grid-cols-2 gap-3">
+                    <!-- การ์ด 10% - 100% จะถูกสร้างผ่าน JavaScript -->
+                </div>
+
+                <p class="text-xs text-slate-400 mt-4 text-center">
+                    แตะที่ช่องตัวเลขเพื่อแก้ไขอัตราการจ่ายตามสเปกปั๊มของคุณได้ทันที
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // คีย์สำหรับเก็บข้อมูลใน localStorage
+        const STORAGE_KEY_TABLE = 'chem_pump_table_v3';
+        const STORAGE_KEY_INPUTS = 'chem_pump_inputs_v3';
+
+        // ค่าเริ่มต้นตารางปั๊ม 10% - 100%
+        const DEFAULT_TABLE_DATA = [
+            { stroke: 10, flow: 67 },
+            { stroke: 20, flow: 109 },
+            { stroke: 30, flow: 155 },
+            { stroke: 40, flow: 196 },
+            { stroke: 50, flow: 228 },
+            { stroke: 60, flow: 281 },
+            { stroke: 70, flow: 327 },
+            { stroke: 80, flow: 360 },
+            { stroke: 90, flow: 450 },
+            { stroke: 100, flow: 450 }
+        ];
+
+        // ค่าเริ่มต้นช่องกรอกหน้างาน
+        const DEFAULT_INPUTS = {
+            jarTest: 8,
+            pumpFlow: 240,
+            sg: '1.010'
+        };
+
+        // ค่าคงที่ในสูตรคำนวณ % สารเคมี = (SG - SG_OFFSET) / SG_SLOPE
+        const SG_OFFSET = 0.9985;
+        const SG_SLOPE = 0.0054;
+
+        let isManualOverride = false;
+        let toastTimer = null;
+
+        // อ้างอิง DOM Elements
+        const jarTestInput = document.getElementById('input-jartest');
+        const pumpFlowInput = document.getElementById('input-pumpflow');
+        const sgInput = document.getElementById('input-sg');
+        const constAInput = document.getElementById('const-a');
+        const constBInput = document.getElementById('const-b');
+
+        const autoFlowDisplay = document.getElementById('auto-flow-display');
+        const manualFlowBox = document.getElementById('manual-flow-box');
+        const manualFlowInput = document.getElementById('manual-flow-input');
+        const toggleOverrideBtn = document.getElementById('toggle-override-btn');
+
+        const chemFlowRoundedEl = document.getElementById('chem-flow-rounded');
+        const chemFlowExactEl = document.getElementById('chem-flow-exact');
+        const chemPercentDisplayEl = document.getElementById('chem-percent-display');
+
+        const strokeResultValueEl = document.getElementById('stroke-result-value');
+        const strokeResultNoteEl = document.getElementById('stroke-result-note');
+        const strokeStatusBadgeEl = document.getElementById('stroke-status-badge');
+        const strokeGridEl = document.getElementById('stroke-grid');
+
+        // แสดงข้อความแจ้งเตือนชั่วคราว (ไม่ใช้ alert())
+        function showToast(message, isWarning = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastMsg.textContent = message;
+            toastIcon.textContent = isWarning ? '!' : '✓';
+            toastIcon.className = isWarning ? 'text-amber-400 font-bold' : 'text-emerald-400 font-bold';
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        // โหลดตารางปั๊มจาก localStorage
+        function loadSavedTable() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_TABLE);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length === 10) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {
+                console.warn('ไม่สามารถอ่านข้อมูลตารางได้:', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_TABLE_DATA));
+        }
+
+        // บันทึกตารางปั๊มลง localStorage
+        function saveTableToStorage(data) {
+            try {
+                localStorage.setItem(STORAGE_KEY_TABLE, JSON.stringify(data));
+            } catch (e) {
+                console.warn('ไม่สามารถบันทึกตารางได้:', e);
+            }
+        }
+
+        // โหลดค่ากรอกหน้างานจาก localStorage
+        function loadSavedInputs() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_INPUTS);
+                if (raw) {
+                    return { ...DEFAULT_INPUTS, ...JSON.parse(raw) };
+                }
+            } catch (e) {
+                console.warn('ไม่สามารถอ่านค่าหน้างานได้:', e);
+            }
+            return { ...DEFAULT_INPUTS };
+        }
+
+        // บันทึกค่ากรอกหน้างานลง localStorage (เก็บ SG เป็นทศนิยม 3 ตำแหน่งเสมอ)
+        function saveInputsToStorage() {
+            try {
+                const parsedSg = parseFloat(sgInput.value);
+                const formattedSg = !isNaN(parsedSg) ? parsedSg.toFixed(3) : '1.010';
+                const payload = {
+                    jarTest: jarTestInput.value,
+                    pumpFlow: pumpFlowInput.value,
+                    sg: formattedSg
+                };
+                localStorage.setItem(STORAGE_KEY_INPUTS, JSON.stringify(payload));
+            } catch (e) {
+                console.warn('ไม่สามารถบันทึกค่าหน้างานได้:', e);
+            }
+        }
+
+        // จัดรูปแบบทศนิยม 3 ตำแหน่งสำหรับช่องความถ่วงจำเพาะ (SG)
+        function formatSGValue(rawVal) {
+            const num = parseFloat(rawVal);
+            if (isNaN(num) || num <= 0) {
+                return Number(DEFAULT_INPUTS.sg).toFixed(3);
+            }
+            // ปัดเศษระดับ 0.001 อย่างแม่นยำและแปลงเป็นทศนิยม 3 ตำแหน่ง
+            return (Math.round(num * 1000) / 1000).toFixed(3);
+        }
+
+        // จัดรูปแบบช่อง SG เมื่อผู้ใช้กรอกเสร็จ (blur / change)
+        function applySGFormatting() {
+            sgInput.value = formatSGValue(sgInput.value);
+            calculateAll();
+        }
+
+        // สร้างการ์ดตาราง 10% - 100% แบบ 2 คอลัมน์
+        function renderGridInputs(tableData) {
+            strokeGridEl.innerHTML = '';
+            tableData.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.id = `stroke-card-${index}`;
+                card.className = 'bg-slate-50/90 border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2 transition-all duration-200';
+                card.innerHTML = `
+                    <div class="shrink-0">
+                        <span class="block text-[10px] font-medium text-slate-400 uppercase tracking-wider">Stroke</span>
+                        <span class="text-base font-extrabold text-slate-700">${item.stroke}%</span>
+                    </div>
+                    <div class="flex-1 max-w-[115px]">
+                        <input
+                            type="number"
+                            inputmode="decimal"
+                            step="any"
+                            id="flow-input-${index}"
+                            data-stroke="${item.stroke}"
+                            value="${item.flow}"
+                            aria-label="อัตราการจ่ายที่ ${item.stroke} เปอร์เซ็นต์"
+                            class="pump-flow-input w-full text-right text-lg font-bold text-slate-900 bg-white border border-slate-300 focus:border-[#0e5a97] focus:ring-2 focus:ring-blue-100 rounded-xl px-2.5 py-2 outline-none transition"
+                        />
+                    </div>
+                `;
+                strokeGridEl.appendChild(card);
+            });
+
+            // ผูก Event Listener ให้ช่องแก้ไขตารางปั๊มทุกช่อง
+            document.querySelectorAll('.pump-flow-input').forEach(input => {
+                input.addEventListener('input', () => {
+                    const currentData = getTableDataFromInputs();
+                    saveTableToStorage(currentData);
+                    calculateAll();
+                });
+                input.addEventListener('focus', function() {
+                    this.select();
+                });
+            });
+        }
+
+        // อ่านค่าจากช่องกรอกตารางปั๊มปัจจุบัน
+        function getTableDataFromInputs() {
+            const inputs = document.querySelectorAll('.pump-flow-input');
+            const data = [];
+            inputs.forEach(input => {
+                data.push({
+                    stroke: parseFloat(input.dataset.stroke),
+                    flow: parseFloat(input.value)
+                });
+            });
+            return data;
+        }
+
+        // ไฮไลต์การ์ดช่วงข้อมูลในตารางที่ถูกดึงมาคำนวณ
+        function highlightUsedCards(indices = []) {
+            for (let i = 0; i < 10; i++) {
+                const card = document.getElementById(`stroke-card-${i}`);
+                if (!card) continue;
+                if (indices.includes(i)) {
+                    card.className = 'bg-blue-50 border-2 border-[#0e5a97] rounded-2xl p-3 flex items-center justify-between gap-2 shadow-xs transition-all duration-200';
+                } else {
+                    card.className = 'bg-slate-50/90 border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2 transition-all duration-200';
+                }
+            }
+        }
+
+        // สลับโหมดกรอกทดสอบอัตราการจ่ายเองชั่วคราว
+        function toggleManualOverride() {
+            isManualOverride = !isManualOverride;
+            if (isManualOverride) {
+                autoFlowDisplay.classList.add('hidden');
+                manualFlowBox.classList.remove('hidden');
+                toggleOverrideBtn.textContent = '↺ ใช้ค่าคำนวณอัตโนมัติ';
+                toggleOverrideBtn.className = 'text-xs bg-amber-100 text-amber-800 border border-amber-300 px-3 py-1.5 rounded-full font-semibold transition cursor-pointer';
+                if (!manualFlowInput.value) {
+                    manualFlowInput.value = chemFlowRoundedEl.textContent.trim();
+                }
+                manualFlowInput.focus();
+                manualFlowInput.select();
+            } else {
+                autoFlowDisplay.classList.remove('hidden');
+                manualFlowBox.classList.add('hidden');
+                toggleOverrideBtn.textContent = '✎ ทดสอบกรอกอัตราจ่ายเอง';
+                toggleOverrideBtn.className = 'text-xs bg-white hover:bg-blue-50 text-[#0e5a97] border border-blue-200 px-3 py-1.5 rounded-full font-medium transition cursor-pointer shadow-2xs';
+            }
+            calculateAll();
+        }
+
+        // คำนวณ Linear Interpolation หา % Stroke จากอัตราการจ่ายเป้าหมาย
+        function interpolateStroke(targetFlow, tableData) {
+            if (isNaN(targetFlow) || targetFlow < 0) {
+                return { valid: false, message: 'กรุณากรอกข้อมูลให้ครบถ้วนและถูกต้อง', indices: [] };
+            }
+
+            if (tableData.some(item => isNaN(item.flow))) {
+                return { valid: false, message: 'กรุณากรอกข้อมูลในตารางอัตราการจ่ายปั๊มให้ครบทุกช่อง', indices: [] };
+            }
+
+            const first = tableData[0];
+            const last = tableData[tableData.length - 1];
+
+            // 1. กรณีอัตราการจ่ายน้อยกว่าค่าต่ำสุด (10% Stroke) -> เทียบบัญญัติไตรยางศ์จาก 0 ถึง 10%
+            if (targetFlow < first.flow) {
+                const strokeVal = first.flow === 0 ? 0 : (targetFlow / first.flow) * first.stroke;
+                return {
+                    valid: true,
+                    stroke: strokeVal,
+                    badge: 'ต่ำกว่าช่วง 10%',
+                    note: `ค่าจ่ายต่ำกว่าเกณฑ์ 10% (${first.flow} ลิตร/ชม.) คำนวณสัดส่วนจากช่วง 0% – ${first.stroke}%`,
+                    indices: [0]
+                };
+            }
+
+            // 2. กรณีอัตราการจ่ายมากกว่าค่าสูงสุด (100% Stroke)
+            if (targetFlow > last.flow) {
+                return {
+                    valid: true,
+                    stroke: 100,
+                    isOverMax: true,
+                    badge: 'เกินพิกัดปั๊มสูงสุด',
+                    note: `อัตราการจ่ายเกินพิกัดสูงสุดของปั๊มที่ 100% (${last.flow} ลิตร/ชม.)`,
+                    indices: [tableData.length - 1]
+                };
+            }
+
+            // 3. ค้นหาช่วง [i, i+1] ที่ครอบคลุม targetFlow
+            for (let i = 0; i < tableData.length - 1; i++) {
+                const lower = tableData[i];
+                const upper = tableData[i + 1];
+
+                // กรณีค่าตรงกับจุดอ้างอิงพอดี
+                if (targetFlow === lower.flow) {
+                    return {
+                        valid: true,
+                        stroke: lower.stroke,
+                        badge: 'ตรงจุดตารางพอดี',
+                        note: `ตรงกับจุดอ้างอิง ${lower.stroke}% (${lower.flow} ลิตร/ชม.) พอดี`,
+                        indices: [i]
+                    };
+                }
+
+                // กรณีค่าอยู่ระหว่าง lower.flow ถึง upper.flow
+                if (targetFlow > lower.flow && targetFlow <= upper.flow) {
+                    const diffFlow = upper.flow - lower.flow;
+                    const diffStroke = upper.stroke - lower.stroke;
+
+                    if (diffFlow === 0) {
+                        return {
+                            valid: true,
+                            stroke: lower.stroke,
+                            badge: 'ค่าคงที่ช่วงบน',
+                            note: `อัตราการจ่ายช่วง ${lower.stroke}% – ${upper.stroke}% เท่ากัน (${lower.flow} ลิตร/ชม.)`,
+                            indices: [i, i + 1]
+                        };
+                    }
+
+                    // สูตร Linear Interpolation: X = X1 + ((X2 - X1) / (Y2 - Y1)) * (Y - Y1)
+                    const strokeVal = lower.stroke + ((diffStroke / diffFlow) * (targetFlow - lower.flow));
+                    return {
+                        valid: true,
+                        stroke: strokeVal,
+                        badge: `ช่วง ${lower.stroke}% – ${upper.stroke}%`,
+                        note: `เทียบช่วง ${lower.stroke}% (${lower.flow} ลิตร/ชม.) – ${upper.stroke}% (${upper.flow} ลิตร/ชม.)`,
+                        indices: [i, i + 1]
+                    };
+                }
+            }
+
+            return { valid: false, message: 'ตรวจสอบลำดับตัวเลขในตารางปั๊ม (ควรเรียงจากน้อยไปมาก)', indices: [] };
+        }
+
+        // คำนวณทั้งหมดเชื่อมโยงกัน
+        function calculateAll() {
+            saveInputsToStorage();
+
+            const jarTest = parseFloat(jarTestInput.value);
+            const pumpFlow = parseFloat(pumpFlowInput.value);
+            const sg = parseFloat(sgInput.value);
+
+            let effectiveChemFlow = NaN;
+
+            // คำนวณ % สารเคมี และ อัตราการจ่ายสารเคมี
+            if (!isNaN(sg) && SG_SLOPE !== 0) {
+                const rawPercent = (sg - SG_OFFSET) / SG_SLOPE;
+                // ปัดเศษ % สารเคมี 2 ตำแหน่งตามสูตรตัวอย่าง (เช่น 2.13%)
+                const roundedPercent = Math.round(rawPercent * 100) / 100;
+                chemPercentDisplayEl.textContent = `${roundedPercent.toFixed(2)} %`;
+
+                if (!isNaN(jarTest) && !isNaN(pumpFlow) && roundedPercent > 0) {
+                    const exactChemFlow = (jarTest * pumpFlow) / (10 * roundedPercent);
+                    const roundedChemFlow = Math.round(exactChemFlow);
+
+                    chemFlowRoundedEl.textContent = roundedChemFlow;
+                    chemFlowExactEl.textContent = `ค่าคำนวณละเอียด: ${exactChemFlow.toFixed(2)} ลิตร/ชม.`;
+                    effectiveChemFlow = exactChemFlow;
+                } else {
+                    chemFlowRoundedEl.textContent = '--';
+                    chemFlowExactEl.textContent = 'กรุณากรอกผลจาร์เทสและอัตราสูบให้ถูกต้อง';
+                }
+            } else {
+                chemPercentDisplayEl.textContent = '-- %';
+                chemFlowRoundedEl.textContent = '--';
+                chemFlowExactEl.textContent = 'ค่าความถ่วงจำเพาะ (SG) ไม่ถูกต้อง';
+            }
+
+            // หากเปิดโหมดทดสอบกรอกอัตราจ่ายเอง ให้ใช้ค่าจากช่องกรอกเองส่งต่อ
+            if (isManualOverride) {
+                effectiveChemFlow = parseFloat(manualFlowInput.value);
+            }
+
+            // ส่งค่าอัตราการจ่ายไปคำนวณ % Stroke อัตโนมัติ
+            const tableData = getTableDataFromInputs();
+            const strokeRes = interpolateStroke(effectiveChemFlow, tableData);
+
+            if (!strokeRes.valid) {
+                strokeResultValueEl.textContent = '--';
+                strokeStatusBadgeEl.textContent = 'รอข้อมูล';
+                strokeResultNoteEl.textContent = strokeRes.message;
+                highlightUsedCards([]);
+                return;
+            }
+
+            strokeResultValueEl.textContent = strokeRes.isOverMax
+                ? '> 100'
+                : strokeRes.stroke.toFixed(2);
+            strokeStatusBadgeEl.textContent = strokeRes.badge;
+            strokeResultNoteEl.textContent = strokeRes.note;
+            highlightUsedCards(strokeRes.indices);
+        }
+
+        // ผูก Event Listener ให้ช่องกรอกข้อมูลหน้างานทั้งหมด
+        [jarTestInput, pumpFlowInput, sgInput].forEach(input => {
+            input.addEventListener('input', calculateAll);
+            input.addEventListener('focus', function() {
+                this.select();
+            });
+        });
+
+        // จัดรูปแบบทศนิยม 3 ตำแหน่งทันทีเมื่อกรอกช่อง SG เสร็จหรือเปลี่ยนค่า
+        sgInput.addEventListener('blur', applySGFormatting);
+        sgInput.addEventListener('change', applySGFormatting);
+
+        manualFlowInput.addEventListener('input', calculateAll);
+        manualFlowInput.addEventListener('focus', function() {
+            this.select();
+        });
+
+        // เริ่มต้นทำงานเมื่อโหลดหน้าเว็บ
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedInputs = loadSavedInputs();
+            jarTestInput.value = savedInputs.jarTest;
+            pumpFlowInput.value = savedInputs.pumpFlow;
+            sgInput.value = formatSGValue(savedInputs.sg);
+
+            const savedTable = loadSavedTable();
+            renderGridInputs(savedTable);
+            calculateAll();
+        });
+    </script>
+</body>
+</html>
